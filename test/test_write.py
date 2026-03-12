@@ -412,6 +412,32 @@ def test_write_zip_copy_unlisted(test_data_dir, tmpdir):
     assert (out_path / "test" / "test1" / "input.bed").is_file()
     assert (out_path / "test" / "test1" / "output_exp.bed").is_file()
 
+def test_write_idempotency(test_data_dir, tmpdir):
+    crate_dir = test_data_dir / 'ro-crate-galaxy-sortchangecase' # instead of a fixed directory, MUST create a new directory from memory contents
+    crate = ROCrate(crate_dir)
+    
+    # 1. create a non-empty folder & write crate
+    from pathlib import Path
+    existing_folder_path =  tmpdir / 'existing_ro_crate_out'
+    existing_folder_out_path = Path(existing_folder_path)
+    existing_folder_out_path.mkdir(parents=True, exist_ok=True)
+    existing_folder_out_path_file = existing_folder_out_path / 'foo.txt'
+    existing_folder_out_path_file.touch()
+    crate.write(existing_folder_out_path)
+    
+    # 2. generate & extract zip
+    zip_name = 'ro_crate_out.crate.zip'
+    zip_path = tmpdir / zip_name
+    crate.write_zip(zip_path)
+    zip_out_path = tmpdir / 'zip_ro_crate_out'
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        zf.extractall(zip_out_path)
+
+    # 3. recursive comparison
+    from filecmp import dircmp
+    comparison = dircmp(existing_folder_out_path, zip_out_path)
+    diff_list = comparison.left_only or comparison.right_only
+    assert not diff_list
 
 def test_no_zip_in_zip(test_data_dir, tmpdir):
     crate_dir = test_data_dir / 'ro-crate-galaxy-sortchangecase'
